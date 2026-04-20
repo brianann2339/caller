@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>急診叫號系統</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #22d3ee;
+    --danger: #f87171;
+    --ok: #4ade80;
+    --t1: #ef4444; /* 檢傷 1 級：紅 */
+    --t2: #f97316; /* 2：橙 */
+    --t3: #eab308; /* 3：黃 */
+    --t4: #22c55e; /* 4：綠 */
+    --t5: #3b82f6; /* 5：藍 */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text);
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif; }
+
+  /* ========== 設定畫面 ========== */
+  #setup {
+    max-width: 640px; margin: 80px auto; padding: 32px;
+    background: var(--panel); border-radius: 16px;
+  }
+  #setup h1 { margin-top: 0; }
+  #setup input, #setup select {
+    width: 100%; padding: 12px; margin: 8px 0 16px; border-radius: 8px;
+    border: 1px solid var(--panel2); background: #0b1220; color: var(--text); font-size: 14px;
+  }
+  #setup label { color: var(--muted); font-size: 13px; }
+  #setup .row { display: flex; gap: 12px; }
+  #setup .row > * { flex: 1; }
+  .btn {
+    display: inline-block; padding: 10px 18px; border-radius: 8px; border: none;
+    background: var(--accent); color: #0f172a; font-weight: 700; cursor: pointer; font-size: 14px;
+  }
+  .btn:hover { background: var(--accent2); }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--panel2); }
+  .btn.danger { background: var(--danger); color: white; }
+
+  /* ========== 醫師端 ========== */
+  #doctor { display: none; padding: 16px; }
+  #doctor header {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 12px 16px; background: var(--panel); border-radius: 12px; margin-bottom: 16px;
+  }
+  #doctor header h1 { margin: 0; font-size: 20px; }
+  #doctor header .spacer { flex: 1; }
+  #doctor header select, #doctor header input {
+    padding: 8px 10px; border-radius: 6px; background: #0b1220; color: var(--text);
+    border: 1px solid var(--panel2); font-size: 14px;
+  }
+  #doctor .status { color: var(--muted); font-size: 13px; }
+  #doctor .status .ok { color: var(--ok); }
+  #doctor .status .err { color: var(--danger); }
+
+  table.patients {
+    width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 12px;
+    overflow: hidden; font-size: 15px;
+  }
+  table.patients thead th {
+    background: #0b1220; color: var(--muted); font-weight: 600; padding: 10px 12px;
+    text-align: left; font-size: 13px; letter-spacing: 0.04em;
+  }
+  table.patients tbody td { padding: 10px 12px; border-top: 1px solid var(--panel2); }
+  table.patients tbody tr:hover { background: #263449; }
+  .bed { font-family: "SFMono-Regular", Menlo, monospace; font-weight: 700; color: var(--accent); }
+  .triage { display: inline-block; width: 24px; height: 24px; line-height: 24px;
+    border-radius: 50%; text-align: center; font-weight: 700; color: white; font-size: 13px; }
+  .triage.t1 { background: var(--t1); }
+  .triage.t2 { background: var(--t2); }
+  .triage.t3 { background: var(--t3); color: #111; }
+  .triage.t4 { background: var(--t4); color: #111; }
+  .triage.t5 { background: var(--t5); }
+  .triage.tx { background: var(--panel2); }
+
+  .call-btn {
+    padding: 6px 14px; border-radius: 6px; border: none; background: var(--accent);
+    color: #0f172a; font-weight: 700; cursor: pointer;
+  }
+  .call-btn:hover { background: var(--accent2); }
+
+  .queue {
+    margin-top: 20px; background: var(--panel); border-radius: 12px; padding: 14px 16px;
+  }
+  .queue h3 { margin: 0 0 10px; font-size: 14px; color: var(--muted); letter-spacing: 0.06em; }
+  .queue ul { list-style: none; padding: 0; margin: 0; }
+  .queue li {
+    display: flex; gap: 12px; padding: 8px 0; border-top: 1px solid var(--panel2); font-size: 14px;
+  }
+  .queue li:first-child { border-top: 0; }
+  .queue .when { color: var(--muted); min-width: 80px; font-variant-numeric: tabular-nums; }
+
+  /* ========== 病人端（大螢幕） ========== */
+  #patient { display: none; height: 100%; width: 100%;
+    background: radial-gradient(ellipse at top, #1e3a8a 0%, #0f172a 70%);
+    color: white; }
+  #patient .wrap { height: 100%; display: flex; flex-direction: column; padding: 4vh 5vw; }
+  #patient header { display: flex; justify-content: space-between; align-items: center; }
+  #patient header h1 { margin: 0; font-size: 2.5vw; letter-spacing: 0.08em; opacity: 0.85; }
+  #patient header .clock { font-size: 2vw; font-variant-numeric: tabular-nums; opacity: 0.85; }
+
+  #patient .main { flex: 1; display: flex; align-items: center; justify-content: center;
+    flex-direction: column; text-align: center; }
+  #patient .label { font-size: 2vw; color: #93c5fd; letter-spacing: 0.1em; margin-bottom: 1vh; }
+  #patient .bed-big { font-size: 8vw; font-weight: 800; color: #fde047; line-height: 1;
+    font-family: "SFMono-Regular", Menlo, monospace; }
+  #patient .name-big { font-size: 14vw; font-weight: 900; line-height: 1.1; margin: 3vh 0;
+    text-shadow: 0 4px 32px rgba(56,189,248,0.4); }
+  #patient .room-big { font-size: 6vw; font-weight: 700; color: #7dd3fc; }
+  #patient .room-big strong { color: white; font-size: 10vw; margin: 0 0.2em;
+    text-shadow: 0 4px 32px rgba(56,189,248,0.6); }
+
+  #patient.idle .main::before {
+    content: "等候叫號中…"; font-size: 4vw; color: #64748b;
+  }
+  #patient.idle .main > * { display: none; }
+
+  #patient .ticker {
+    padding-top: 2vh; border-top: 1px solid rgba(148,163,184,0.2);
+    display: flex; gap: 2vw; overflow: hidden; font-size: 1.5vw; color: #cbd5e1;
+  }
+  #patient .ticker .item { opacity: 0.7; white-space: nowrap; }
+  #patient .ticker .item strong { color: #fde047; margin-right: 0.5em; }
+
+  #patient.flash .main { animation: flashBg 1.2s ease-out 3; }
+  @keyframes flashBg {
+    0%, 100% { background: transparent; }
+    50% { background: rgba(56,189,248,0.25); }
+  }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- =================== 設定畫面 =================== -->
+<div id="setup">
+  <h1>急診叫號系統</h1>
+  <p style="color: var(--muted); margin-top: 0;">
+    第一次使用請貼上你部署好的 Google Apps Script Web App 網址（以 <code>/exec</code> 結尾），
+    然後選擇本畫面是醫師端還是病人端。
+  </p>
+  <label>Apps Script Web App URL</label>
+  <input id="setupUrl" placeholder="https://script.google.com/macros/s/xxxxxxxxxxxx/exec">
+  <div class="row">
+    <div>
+      <label>模式</label>
+      <select id="setupMode">
+        <option value="doctor">醫師端</option>
+        <option value="patient">病人端（候診大螢幕）</option>
+      </select>
+    </div>
+    <div>
+      <label>預設診間（醫師端用）</label>
+      <select id="setupRoom">
+        <option>1</option><option>2</option><option>3</option><option>4</option>
+      </select>
+    </div>
+  </div>
+  <button class="btn" onclick="saveSetup()">進入</button>
+  <button class="btn ghost" onclick="testConnection()">測試連線</button>
+  <div id="setupMsg" style="margin-top: 12px; font-size: 13px;"></div>
+</div>
+
+<!-- =================== 醫師端 =================== -->
+<div id="doctor">
+  <header>
+    <h1>急診叫號 · 醫師端</h1>
+    <span class="status" id="docStatus">—</span>
+    <div class="spacer"></div>
+    <label style="color: var(--muted);">診間</label>
+    <select id="roomSel">
+      <option>1</option><option>2</option><option>3</option><option>4</option>
+    </select>
+    <button class="btn ghost" onclick="loadPatients()">重新抓取病人</button>
+    <button class="btn ghost" onclick="testVoice()">🔊 測試語音</button>
+    <button class="btn ghost" onclick="resetSetup()">設定</button>
+  </header>
+
+  <table class="patients">
+    <thead>
+      <tr>
+        <th style="width: 80px;">床號</th>
+        <th>姓名</th>
+        <th style="width: 60px;">性別</th>
+        <th style="width: 80px;">檢傷</th>
+        <th style="width: 120px;">叫號</th>
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      <tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 30px;">尚未載入</td></tr>
+    </tbody>
+  </table>
+
+  <div class="queue">
+    <h3>最近叫號</h3>
+    <ul id="queueList"><li style="color: var(--muted);">尚無紀錄</li></ul>
+  </div>
+</div>
+
+<!-- =================== 病人端 =================== -->
+<div id="patient" class="idle">
+  <div class="wrap">
+    <header>
+      <h1>急診候診叫號</h1>
+      <div class="clock" id="patClock">--:--</div>
+    </header>
+    <div class="main">
+      <div class="label">請至</div>
+      <div class="bed-big" id="patBed">--</div>
+      <div class="name-big" id="patName">--</div>
+      <div class="room-big">請進 <strong id="patRoom">--</strong> 號診間</div>
+    </div>
+    <div class="ticker" id="patTicker"></div>
+  </div>
+</div>
+
+<script>
+// ========== 設定 ==========
+const STORE_KEY = 'ercall.settings.v1';
+const SHOWN_KEY = 'ercall.lastShownId.v1';
+const POLL_MS = 2500;
+
+function loadSettings() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); }
+  catch (e) { return null; }
+}
+function saveSettings(s) { localStorage.setItem(STORE_KEY, JSON.stringify(s)); }
+
+function saveSetup() {
+  const url = document.getElementById('setupUrl').value.trim();
+  const mode = document.getElementById('setupMode').value;
+  const room = document.getElementById('setupRoom').value;
+  if (!url || !/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) {
+    showSetupMsg('❌ 請貼上正確的 Apps Script Web App 網址（以 /exec 結尾）', 'err');
+    return;
+  }
+  saveSettings({ url, mode, room });
+  location.reload();
+}
+
+function resetSetup() {
+  if (confirm('重新設定並返回？')) {
+    localStorage.removeItem(STORE_KEY);
+    location.reload();
+  }
+}
+
+function showSetupMsg(text, kind) {
+  const el = document.getElementById('setupMsg');
+  el.textContent = text;
+  el.style.color = kind === 'err' ? 'var(--danger)' : (kind === 'ok' ? 'var(--ok)' : 'var(--muted)');
+}
+
+async function testConnection() {
+  const url = document.getElementById('setupUrl').value.trim();
+  if (!url) { showSetupMsg('先貼上網址再測試', 'err'); return; }
+  showSetupMsg('連線中…');
+  try {
+    const r = await fetch(url + '?action=status', { redirect: 'follow' });
+    const j = await r.json();
+    if (j.ok) showSetupMsg('✅ 連線成功！目前佇列長度：' + (j.data || []).length, 'ok');
+    else showSetupMsg('❌ Apps Script 回傳錯誤：' + j.error, 'err');
+  } catch (e) {
+    showSetupMsg('❌ 連線失敗：' + e.message + '（部署權限是否設為「所有人」？）', 'err');
+  }
+}
+
+// ========== API ==========
+async function api(action, params = {}) {
+  const s = loadSettings();
+  if (!s || !s.url) throw new Error('尚未設定 API URL');
+  const qs = new URLSearchParams({ action, ...params }).toString();
+  const res = await fetch(s.url + '?' + qs, { redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || 'unknown');
+  return j.data;
+}
+
+// ========== 姓名遮罩 ==========
+// 王大明 → 王O明；李安 → 李O；歐陽小明 → 歐OO明
+function maskName(name) {
+  if (!name) return '';
+  const arr = Array.from(name.replace(/\s/g, ''));
+  if (arr.length <= 1) return arr.join('');
+  if (arr.length === 2) return arr[0] + 'O';
+  return arr[0] + 'O'.repeat(arr.length - 2) + arr[arr.length - 1];
+}
+
+function genderTitle(g) {
+  if (!g) return '';
+  if (/男|M/i.test(g)) return '先生';
+  if (/女|F/i.test(g)) return '女士';
+  return '';
+}
+
+// ========== 醫師端 ==========
+async function loadPatients() {
+  const status = document.getElementById('docStatus');
+  status.innerHTML = '<span>抓取中…</span>';
+  try {
+    const list = await api('patients');
+    renderPatients(list);
+    status.innerHTML = '<span class="ok">✅ 已抓到 ' + list.length + ' 位病人</span>';
+  } catch (e) {
+    status.innerHTML = '<span class="err">❌ ' + e.message + '</span>';
+    document.getElementById('tbody').innerHTML =
+      '<tr><td colspan="5" style="text-align:center; color: var(--danger); padding: 30px;">抓取失敗：' +
+      e.message + '</td></tr>';
+  }
+}
+
+function renderPatients(list) {
+  const tbody = document.getElementById('tbody');
+  if (!list.length) {
+    tbody.innerHTML =
+      '<tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 30px;">目前沒有病人</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(p => {
+    const tClass = triageClass(p.triage);
+    return `
+      <tr>
+        <td><span class="bed">${esc(p.bed)}</span></td>
+        <td>${esc(p.name)}</td>
+        <td>${esc(p.gender)}</td>
+        <td><span class="triage ${tClass}">${esc(extractTriageNum(p.triage))}</span></td>
+        <td><button class="call-btn" onclick='callPatient(${JSON.stringify(p).replace(/'/g, "&#39;")})'>叫號</button></td>
+      </tr>`;
+  }).join('');
+}
+
+function extractTriageNum(t) {
+  const m = String(t || '').match(/[1-5]/);
+  return m ? m[0] : '-';
+}
+function triageClass(t) {
+  const n = extractTriageNum(t);
+  return n === '-' ? 'tx' : 't' + n;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+async function callPatient(p) {
+  const room = document.getElementById('roomSel').value;
+  const status = document.getElementById('docStatus');
+  status.innerHTML = '送出叫號中…';
+  try {
+    const queue = await api('call', {
+      bed: p.bed, name: p.name, gender: p.gender, triage: p.triage, room
+    });
+    status.innerHTML = '<span class="ok">✅ 已叫號：' + p.name + ' → ' + room + ' 號診間</span>';
+    renderQueue(queue);
+  } catch (e) {
+    status.innerHTML = '<span class="err">❌ ' + e.message + '</span>';
+  }
+}
+
+async function refreshQueue() {
+  try {
+    const q = await api('status');
+    renderQueue(q);
+  } catch (e) { /* 忽略 */ }
+}
+
+function renderQueue(q) {
+  const list = document.getElementById('queueList');
+  if (!q || !q.length) {
+    list.innerHTML = '<li style="color: var(--muted);">尚無紀錄</li>';
+    return;
+  }
+  list.innerHTML = q.slice(0, 10).map(c => `
+    <li>
+      <span class="when">${fmtTime(c.ts)}</span>
+      <span class="bed" style="min-width: 60px;">${esc(c.bed)}</span>
+      <span style="flex: 1;">${esc(c.name)} ${esc(c.gender)}</span>
+      <span>→ ${esc(c.room)} 號診間</span>
+    </li>`).join('');
+}
+
+function fmtTime(ts) {
+  const d = new Date(ts);
+  return d.toTimeString().slice(0, 8);
+}
+
+// ========== 病人端 ==========
+let voicesReady = false;
+function ensureVoices() {
+  if (voicesReady) return Promise.resolve();
+  return new Promise(resolve => {
+    const tryLoad = () => {
+      if (window.speechSynthesis.getVoices().length) {
+        voicesReady = true;
+        resolve();
+      } else {
+        setTimeout(tryLoad, 100);
+      }
+    };
+    window.speechSynthesis.onvoiceschanged = () => { voicesReady = true; resolve(); };
+    tryLoad();
+  });
+}
+
+function pickZhVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  // 優先選繁中
+  const zhTW = voices.find(v => /zh[-_]TW/i.test(v.lang));
+  if (zhTW) return zhTW;
+  const zh = voices.find(v => /^zh/i.test(v.lang));
+  if (zh) return zh;
+  return voices[0] || null;
+}
+
+async function speak(text) {
+  await ensureVoices();
+  try { window.speechSynthesis.cancel(); } catch (e) {}
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickZhVoice();
+  if (v) u.voice = v;
+  u.lang = (v && v.lang) || 'zh-TW';
+  u.rate = 0.95;
+  u.pitch = 1.0;
+  u.volume = 1.0;
+  window.speechSynthesis.speak(u);
+  // 為了可靠（Chrome 有時會暫停），再重播一次
+  return new Promise(resolve => {
+    u.onend = resolve;
+    u.onerror = resolve;
+  });
+}
+
+function testVoice() {
+  speak('王大明先生，請進 1 號診間看診。');
+}
+
+// 病人端：輪詢佇列，看到新叫號就顯示 + 發聲
+async function pollPatient() {
+  try {
+    const q = await api('status');
+    if (q && q.length) {
+      const latest = q[0];
+      const lastShown = localStorage.getItem(SHOWN_KEY);
+      if (latest.id && latest.id !== lastShown) {
+        localStorage.setItem(SHOWN_KEY, latest.id);
+        showCall(latest);
+      }
+      renderTicker(q.slice(0, 6));
+    }
+  } catch (e) { /* 靜默 */ }
+}
+
+function showCall(c) {
+  const root = document.getElementById('patient');
+  root.classList.remove('idle');
+  document.getElementById('patBed').textContent = c.bed || '—';
+  document.getElementById('patName').textContent = maskName(c.name);
+  document.getElementById('patRoom').textContent = c.room || '-';
+  root.classList.remove('flash');
+  // 強制 reflow 讓 animation 重新觸發
+  void root.offsetWidth;
+  root.classList.add('flash');
+
+  const title = genderTitle(c.gender);
+  const text = `${c.name}${title}，請進 ${c.room} 號診間看診。`;
+  // 說兩次，中間停一下
+  speak(text).then(() => setTimeout(() => speak(text), 800));
+}
+
+function renderTicker(items) {
+  const el = document.getElementById('patTicker');
+  el.innerHTML = items.map(c =>
+    `<span class="item"><strong>${esc(c.bed)}</strong>${esc(maskName(c.name))} → ${esc(c.room)} 診</span>`
+  ).join('');
+}
+
+function updateClock() {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  document.getElementById('patClock').textContent = `${hh}:${mm}:${ss}`;
+}
+
+// ========== 啟動 ==========
+function boot() {
+  const s = loadSettings();
+  if (!s || !s.url) {
+    document.getElementById('setup').classList.remove('hidden');
+    return;
+  }
+  document.getElementById('setup').style.display = 'none';
+
+  if (s.mode === 'doctor') {
+    const doc = document.getElementById('doctor');
+    doc.style.display = 'block';
+    document.getElementById('roomSel').value = s.room || '1';
+    loadPatients();
+    refreshQueue();
+    setInterval(refreshQueue, POLL_MS);
+    // 每 30 秒重抓病人名單
+    setInterval(loadPatients, 30000);
+  } else if (s.mode === 'patient') {
+    const p = document.getElementById('patient');
+    p.style.display = 'block';
+    updateClock();
+    setInterval(updateClock, 1000);
+    ensureVoices();
+    pollPatient();
+    setInterval(pollPatient, POLL_MS);
+
+    // 瀏覽器通常要使用者互動過才能播放語音：點畫面解鎖
+    document.addEventListener('click', () => {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    }, { once: true });
+
+    // 全螢幕提示
+    document.addEventListener('dblclick', () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    });
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
