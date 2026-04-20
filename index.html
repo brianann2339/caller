@@ -64,15 +64,23 @@
 
   table.patients {
     width: 100%; border-collapse: collapse; background: var(--panel); border-radius: 12px;
-    overflow: hidden; font-size: 15px;
+    overflow: hidden; font-size: 14px;
   }
   table.patients thead th {
-    background: #0b1220; color: var(--muted); font-weight: 600; padding: 10px 12px;
-    text-align: left; font-size: 13px; letter-spacing: 0.04em;
+    background: #0b1220; color: var(--muted); font-weight: 600; padding: 10px 10px;
+    text-align: left; font-size: 12px; letter-spacing: 0.04em; white-space: nowrap;
   }
-  table.patients tbody td { padding: 10px 12px; border-top: 1px solid var(--panel2); }
+  table.patients tbody td { padding: 9px 10px; border-top: 1px solid var(--panel2); vertical-align: middle; }
   table.patients tbody tr:hover { background: #263449; }
+  table.patients tbody tr.recent-called { background: rgba(34,211,238,0.08); }
+  .mono { font-family: "SFMono-Regular", Menlo, Consolas, monospace; font-size: 13px; color: var(--muted); }
   .bed { font-family: "SFMono-Regular", Menlo, monospace; font-weight: 700; color: var(--accent); }
+  .status-chip {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px;
+    background: var(--panel2); color: var(--text);
+  }
+  .status-chip.seeing { background: #166534; color: #dcfce7; }
+  .status-chip.waiting { background: #78350f; color: #fed7aa; }
   .triage { display: inline-block; width: 24px; height: 24px; line-height: 24px;
     border-radius: 50%; text-align: center; font-weight: 700; color: white; font-size: 13px; }
   .triage.t1 { background: var(--t1); }
@@ -103,30 +111,61 @@
   #patient { display: none; height: 100%; width: 100%;
     background: radial-gradient(ellipse at top, #1e3a8a 0%, #0f172a 70%);
     color: white; }
-  #patient .wrap { height: 100%; display: flex; flex-direction: column; padding: 4vh 5vw; }
+  #patient .wrap { height: 100%; display: flex; flex-direction: column; padding: 3vh 3vw; }
   #patient header { display: flex; justify-content: space-between; align-items: center; }
-  #patient header h1 { margin: 0; font-size: 2.5vw; letter-spacing: 0.08em; opacity: 0.85; }
-  #patient header .clock { font-size: 2vw; font-variant-numeric: tabular-nums; opacity: 0.85; }
+  #patient header h1 { margin: 0; font-size: 2vw; letter-spacing: 0.08em; opacity: 0.85; }
+  #patient header .hctl { display: flex; gap: 1.5vw; align-items: center; }
+  #patient header .clock { font-size: 1.8vw; font-variant-numeric: tabular-nums; opacity: 0.85; }
+  #patient header .gear {
+    background: transparent; border: 1px solid rgba(148,163,184,0.3); color: #94a3b8;
+    padding: 4px 10px; border-radius: 6px; font-size: 0.9vw; cursor: pointer; opacity: 0.5;
+  }
+  #patient header .gear:hover { opacity: 1; }
 
-  #patient .main { flex: 1; display: flex; align-items: center; justify-content: center;
+  #patient .content { flex: 1; display: flex; gap: 2vw; align-items: stretch; padding: 2vh 0; }
+  #patient .main { flex: 1.1; display: flex; align-items: center; justify-content: center;
     flex-direction: column; text-align: center; }
-  #patient .label { font-size: 2vw; color: #93c5fd; letter-spacing: 0.1em; margin-bottom: 1vh; }
-  #patient .bed-big { font-size: 8vw; font-weight: 800; color: #fde047; line-height: 1;
+  #patient .label { font-size: 1.6vw; color: #93c5fd; letter-spacing: 0.1em; margin-bottom: 1vh; }
+  #patient .bed-big { font-size: 6vw; font-weight: 800; color: #fde047; line-height: 1;
     font-family: "SFMono-Regular", Menlo, monospace; }
-  #patient .name-big { font-size: 14vw; font-weight: 900; line-height: 1.1; margin: 3vh 0;
+  #patient .name-big { font-size: 11vw; font-weight: 900; line-height: 1.1; margin: 2vh 0;
     text-shadow: 0 4px 32px rgba(56,189,248,0.4); }
-  #patient .room-big { font-size: 6vw; font-weight: 700; color: #7dd3fc; }
-  #patient .room-big strong { color: white; font-size: 10vw; margin: 0 0.2em;
+  #patient .room-big { font-size: 4vw; font-weight: 700; color: #7dd3fc; }
+  #patient .room-big strong { color: white; font-size: 7vw; margin: 0 0.2em;
     text-shadow: 0 4px 32px rgba(56,189,248,0.6); }
 
-  #patient.idle .main::before {
-    content: "等候叫號中…"; font-size: 4vw; color: #64748b;
+  #patient .map-panel { flex: 1; display: flex; align-items: center; justify-content: center; }
+  #patient .map { width: 100%; height: 100%; max-height: 70vh; }
+  #patient .map .map-rect { fill: white; stroke: #e2e8f0; stroke-width: 4; }
+  #patient .map .map-text { fill: #0f172a; font-size: 28px; font-weight: 700;
+    text-anchor: middle; dominant-baseline: central;
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+  #patient .map .route { fill: none; stroke: #cbd5e1; stroke-width: 5; }
+  #patient .map .arrow-big { fill: #cbd5e1; }
+  #patient .map .door .map-rect { fill: #1e293b; stroke: #64748b; }
+  #patient .map .door .map-text { fill: #e2e8f0; }
+
+  #patient .map .room.active .map-rect {
+    fill: #fde047; stroke: #f97316; stroke-width: 8;
+    filter: drop-shadow(0 0 24px rgba(253,224,71,0.9));
   }
-  #patient.idle .main > * { display: none; }
+  #patient .map .room.active .map-text { font-weight: 900; font-size: 36px; }
+  #patient .map .room.active { animation: mapBlink 0.9s ease-in-out infinite; }
+  @keyframes mapBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+
+  #patient .idle-msg { display: none; font-size: 3.5vw; color: #64748b; }
+  #patient.idle .main .label,
+  #patient.idle .main .bed-big,
+  #patient.idle .main .name-big,
+  #patient.idle .main .room-big { display: none; }
+  #patient.idle .main .idle-msg { display: block; }
 
   #patient .ticker {
-    padding-top: 2vh; border-top: 1px solid rgba(148,163,184,0.2);
-    display: flex; gap: 2vw; overflow: hidden; font-size: 1.5vw; color: #cbd5e1;
+    padding-top: 1.5vh; border-top: 1px solid rgba(148,163,184,0.2);
+    display: flex; gap: 2vw; overflow: hidden; font-size: 1.3vw; color: #cbd5e1;
   }
   #patient .ticker .item { opacity: 0.7; white-space: nowrap; }
   #patient .ticker .item strong { color: #fde047; margin-right: 0.5em; }
@@ -181,23 +220,30 @@
     <select id="roomSel">
       <option>1</option><option>2</option><option>3</option><option>4</option>
     </select>
-    <button class="btn ghost" onclick="loadPatients()">重新抓取病人</button>
-    <button class="btn ghost" onclick="testVoice()">🔊 測試語音</button>
+    <button class="btn ghost" onclick="loadPatients()">重新抓取</button>
+    <label style="color: var(--muted); display:flex; align-items:center; gap:6px;">
+      <input type="checkbox" id="docMute"> 醫師端靜音
+    </label>
     <button class="btn ghost" onclick="resetSetup()">設定</button>
   </header>
 
   <table class="patients">
     <thead>
       <tr>
-        <th style="width: 80px;">床號</th>
+        <th style="width: 70px;">狀態</th>
+        <th style="width: 50px;">檢傷</th>
+        <th style="width: 100px;">掛號時間</th>
+        <th style="width: 130px;">就醫序號</th>
+        <th style="width: 90px;">病歷號</th>
         <th>姓名</th>
-        <th style="width: 60px;">性別</th>
-        <th style="width: 80px;">檢傷</th>
-        <th style="width: 120px;">叫號</th>
+        <th style="width: 50px;">年齡</th>
+        <th style="width: 50px;">性別</th>
+        <th style="width: 70px;">床位</th>
+        <th style="width: 110px;">叫號</th>
       </tr>
     </thead>
     <tbody id="tbody">
-      <tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 30px;">尚未載入</td></tr>
+      <tr><td colspan="10" style="text-align:center; color: var(--muted); padding: 30px;">尚未載入</td></tr>
     </tbody>
   </table>
 
@@ -212,13 +258,54 @@
   <div class="wrap">
     <header>
       <h1>急診候診叫號</h1>
-      <div class="clock" id="patClock">--:--</div>
+      <div class="hctl">
+        <div class="clock" id="patClock">--:--</div>
+        <button class="gear" onclick="resetSetup()" title="返回設定">設定</button>
+      </div>
     </header>
-    <div class="main">
-      <div class="label">請至</div>
-      <div class="bed-big" id="patBed">--</div>
-      <div class="name-big" id="patName">--</div>
-      <div class="room-big">請進 <strong id="patRoom">--</strong> 號診間</div>
+    <div class="content">
+      <div class="main">
+        <div class="idle-msg">等候叫號中…</div>
+        <div class="label">請至</div>
+        <div class="bed-big" id="patBed">--</div>
+        <div class="name-big" id="patName">--</div>
+        <div class="room-big">請進 <strong id="patRoom">--</strong> 號診間</div>
+      </div>
+      <div class="map-panel">
+        <svg viewBox="0 0 820 540" class="map" id="patMap" preserveAspectRatio="xMidYMid meet">
+          <!-- 路線：從自動門往上，左轉，連到大箭頭 -->
+          <polyline class="route" points="650,430 740,430 740,90 410,90 410,110" />
+          <!-- 大箭頭（指向診間入口） -->
+          <polygon class="arrow-big"
+            points="380,110 440,110 440,230 475,230 410,310 345,230 380,230" />
+
+          <!-- 四號診間 -->
+          <g class="room" data-room="4">
+            <rect class="map-rect" x="60" y="200" width="230" height="90" rx="4"/>
+            <text class="map-text" x="175" y="248">四號診間</text>
+          </g>
+          <!-- 一號診間 -->
+          <g class="room" data-room="1">
+            <rect class="map-rect" x="520" y="150" width="230" height="70" rx="4"/>
+            <text class="map-text" x="635" y="188">一號診間</text>
+          </g>
+          <!-- 二號診間 -->
+          <g class="room" data-room="2">
+            <rect class="map-rect" x="520" y="240" width="230" height="70" rx="4"/>
+            <text class="map-text" x="635" y="278">二號診間</text>
+          </g>
+          <!-- 三號診間 -->
+          <g class="room" data-room="3">
+            <rect class="map-rect" x="520" y="330" width="230" height="70" rx="4"/>
+            <text class="map-text" x="635" y="368">三號診間</text>
+          </g>
+          <!-- 自動門 -->
+          <g class="door">
+            <rect class="map-rect" x="560" y="430" width="190" height="55" rx="4"/>
+            <text class="map-text" x="655" y="460">自動門</text>
+          </g>
+        </svg>
+      </div>
     </div>
     <div class="ticker" id="patTicker"></div>
   </div>
@@ -320,24 +407,52 @@ async function loadPatients() {
   }
 }
 
+function statusChipClass(s) {
+  if (/看診/.test(s)) return 'seeing';
+  if (/候診|留觀|等候/.test(s)) return 'waiting';
+  return '';
+}
+
+let currentPatients = [];    // 最近一次抓到的病人清單
+let recentlyCalled = {};     // key: visitId/chartNo, value: {ts, count}
+
 function renderPatients(list) {
+  currentPatients = list;
   const tbody = document.getElementById('tbody');
   if (!list.length) {
     tbody.innerHTML =
-      '<tr><td colspan="5" style="text-align:center; color: var(--muted); padding: 30px;">目前沒有病人</td></tr>';
+      '<tr><td colspan="10" style="text-align:center; color: var(--muted); padding: 30px;">目前沒有病人</td></tr>';
     return;
   }
-  tbody.innerHTML = list.map(p => {
+  tbody.innerHTML = list.map((p, idx) => {
     const tClass = triageClass(p.triage);
+    const key = p.visitId || p.chartNo || (p.name + p.bed);
+    const called = recentlyCalled[key];
+    const rowClass = called ? 'recent-called' : '';
+    const btnLabel = called ? `重叫(${called.count})` : '叫號';
     return `
-      <tr>
-        <td><span class="bed">${esc(p.bed)}</span></td>
-        <td>${esc(p.name)}</td>
-        <td>${esc(p.gender)}</td>
+      <tr class="${rowClass}" data-key="${esc(key)}">
+        <td><span class="status-chip ${statusChipClass(p.status)}">${esc(p.status)}</span></td>
         <td><span class="triage ${tClass}">${esc(extractTriageNum(p.triage))}</span></td>
-        <td><button class="call-btn" onclick='callPatient(${JSON.stringify(p).replace(/'/g, "&#39;")})'>叫號</button></td>
+        <td class="mono">${esc(p.regTime)}</td>
+        <td class="mono">${esc(p.visitId)}</td>
+        <td class="mono">${esc(p.chartNo)}</td>
+        <td>${esc(p.name)}</td>
+        <td>${esc(p.age)}</td>
+        <td>${esc(p.gender)}</td>
+        <td><span class="bed">${esc(p.bed)}</span></td>
+        <td><button class="call-btn" data-idx="${idx}">${btnLabel}</button></td>
       </tr>`;
   }).join('');
+
+  // 綁定叫號按鈕事件（比 inline onclick 可靠，避免 Chinese/JSON escape 問題）
+  tbody.querySelectorAll('.call-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = parseInt(btn.getAttribute('data-idx'), 10);
+      const p = currentPatients[idx];
+      if (p) callPatient(p);
+    });
+  });
 }
 
 function extractTriageNum(t) {
@@ -358,10 +473,35 @@ function esc(s) {
 async function callPatient(p) {
   const room = document.getElementById('roomSel').value;
   const status = document.getElementById('docStatus');
+  const muted = document.getElementById('docMute').checked;
+
   status.innerHTML = '送出叫號中…';
+
+  // 醫師端立即播放語音確認叫的是誰（除非勾選靜音）
+  if (!muted) {
+    const title = genderTitle(p.gender);
+    speak(`${p.name}${title}，請進 ${room} 號診間看診。`);
+  }
+
+  // 記錄為最近叫號，按鈕變「重叫」
+  const key = p.visitId || p.chartNo || (p.name + p.bed);
+  const prev = recentlyCalled[key] || { count: 0 };
+  recentlyCalled[key] = { ts: Date.now(), count: prev.count + 1 };
+  // 立即更新那一列的樣式
+  const row = document.querySelector(`tr[data-key="${CSS.escape(key)}"]`);
+  if (row) {
+    row.classList.add('recent-called');
+    const btn = row.querySelector('.call-btn');
+    if (btn) btn.textContent = `重叫(${recentlyCalled[key].count})`;
+  }
+
   try {
     const queue = await api('call', {
-      bed: p.bed, name: p.name, gender: p.gender, triage: p.triage, room
+      bed: p.bed,
+      name: p.name,
+      gender: p.gender,
+      triage: p.triage,
+      room: room
     });
     status.innerHTML = '<span class="ok">✅ 已叫號：' + p.name + ' → ' + room + ' 號診間</span>';
     renderQueue(queue);
@@ -463,21 +603,48 @@ async function pollPatient() {
   } catch (e) { /* 靜默 */ }
 }
 
-function showCall(c) {
+let callSeq = 0;
+function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function showCall(c) {
+  const mySeq = ++callSeq;
+
   const root = document.getElementById('patient');
   root.classList.remove('idle');
   document.getElementById('patBed').textContent = c.bed || '—';
   document.getElementById('patName').textContent = maskName(c.name);
   document.getElementById('patRoom').textContent = c.room || '-';
+
+  // 地圖上高亮目標診間
+  const map = document.getElementById('patMap');
+  if (map) {
+    map.querySelectorAll('.room').forEach(r => r.classList.remove('active'));
+    const target = map.querySelector('.room[data-room="' + (c.room || '') + '"]');
+    if (target) target.classList.add('active');
+  }
+
   root.classList.remove('flash');
-  // 強制 reflow 讓 animation 重新觸發
   void root.offsetWidth;
   root.classList.add('flash');
 
+  // 語音序列：主句唸兩次，第二次完後接方向指引
   const title = genderTitle(c.gender);
-  const text = `${c.name}${title}，請進 ${c.room} 號診間看診。`;
-  // 說兩次，中間停一下
-  speak(text).then(() => setTimeout(() => speak(text), 800));
+  const main = `${c.name}${title}，請進 ${c.room} 號診間看診。`;
+  const direction = `進自動門後左轉第 ${c.room} 診間。`;
+
+  const stillCurrent = () => mySeq === callSeq;
+
+  try {
+    await speak(main);
+    if (!stillCurrent()) return;
+    await wait(600);
+    if (!stillCurrent()) return;
+    await speak(main);
+    if (!stillCurrent()) return;
+    await wait(500);
+    if (!stillCurrent()) return;
+    await speak(direction);
+  } catch (e) { /* 忽略 */ }
 }
 
 function renderTicker(items) {
@@ -508,11 +675,19 @@ function boot() {
     const doc = document.getElementById('doctor');
     doc.style.display = 'block';
     document.getElementById('roomSel').value = s.room || '1';
+    ensureVoices();
     loadPatients();
     refreshQueue();
     setInterval(refreshQueue, POLL_MS);
     // 每 30 秒重抓病人名單
     setInterval(loadPatients, 30000);
+
+    // Chrome 要使用者互動過才能用 speechSynthesis，第一次點任何地方先暖身
+    document.addEventListener('click', () => {
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      try { window.speechSynthesis.speak(u); } catch (e) {}
+    }, { once: true });
   } else if (s.mode === 'patient') {
     const p = document.getElementById('patient');
     p.style.display = 'block';
